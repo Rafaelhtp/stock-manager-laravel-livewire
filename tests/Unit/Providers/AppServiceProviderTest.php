@@ -6,6 +6,7 @@ use App\Features\Ai\Contracts\AiClientInterface;
 use App\Features\Ai\Services\OpenAiStockGeneratorService;
 use App\Features\Stock\Contracts\StockRepositoryInterface;
 use App\Features\Stock\Repositories\StockRepository;
+use App\Models\User;
 use App\Providers\AppServiceProvider;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -39,19 +40,31 @@ class AppServiceProviderTest extends TestCase
 
     public function test_rate_limiters(): void
     {
-        $request = Request::create('/test', 'GET');
+        $limiter = RateLimiter::limiter('web');
+        $this->assertNotNull($limiter);
 
-        $limiter1000 = RateLimiter::limiter('1000-per-second');
-        $this->assertNotNull($limiter1000);
-        $result = $limiter1000($request);
-        $this->assertEquals(1000, $result->maxAttempts);
+        // Guests are keyed by IP address.
+        $guest = Request::create('/test', 'GET', server: ['REMOTE_ADDR' => '10.0.0.5']);
+        $guestLimit = $limiter($guest);
+        $this->assertEquals(60, $guestLimit->maxAttempts);
+        $this->assertEquals(60, $guestLimit->decaySeconds);
+        $this->assertEquals('10.0.0.5', $guestLimit->key);
 
-        $limiterGlobal = RateLimiter::limiter('global');
-        $this->assertNotNull($limiterGlobal);
-        $this->assertEquals(1000, $limiterGlobal($request)->maxAttempts);
+        // Authenticated users are keyed by user id.
+        $user = User::factory()->make(['id' => 42]);
+        $authed = Request::create('/test', 'GET');
+        $authed->setUserResolver(fn () => $user);
+        $this->assertEquals(42, $limiter($authed)->key);
 
-        $limiterApi = RateLimiter::limiter('api');
-        $this->assertNotNull($limiterApi);
-        $this->assertEquals(1000, $limiterApi($request)->maxAttempts);
+        $this->assertNull(RateLimiter::limiter('1000-per-second'));
+    }
+
+    public function test_web_routes_return_429_after_60_requests_per_minute(): void
+    {
+        for ($i = 0; $i < 60; $i++) {
+            $this->get('/')->assertRedirect(route('login'));
+        }
+
+        $this->get('/')->assertStatus(429);
     }
 }

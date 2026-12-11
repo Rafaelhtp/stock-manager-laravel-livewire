@@ -48,7 +48,7 @@
             "@php artisan dev"
         ],
         "test": [
-            "@php vendor/bin/phpunit --coverage-text"
+            "@php vendor/bin/phpunit --coverage-text --coverage-html=coverage-html"
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",

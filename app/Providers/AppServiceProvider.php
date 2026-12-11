@@ -37,16 +37,9 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::policy(Stock::class, StockPolicy::class);
 
-        RateLimiter::for('1000-per-second', function (Request $request) {
-            return Limit::perSecond(1000)->by($request->user()?->id ?: $request->ip());
-        });
-
-        RateLimiter::for('global', function (Request $request) {
-            return Limit::perSecond(1000)->by($request->user()?->id ?: $request->ip());
-        });
-
-        RateLimiter::for('api', function (Request $request) {
-            return Limit::perSecond(1000)->by($request->user()?->id ?: $request->ip());
+        // Page requests: 60 per minute per authenticated user, or per IP for guests.
+        RateLimiter::for('web', function (Request $request) {
+            return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
     }
 }

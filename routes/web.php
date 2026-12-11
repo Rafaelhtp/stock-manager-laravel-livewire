@@ -9,7 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['throttle:1000-per-second'])->group(function () {
+Route::middleware(['throttle:web'])->group(function () {
     // Root Redirection
     Route::get('/', function () {
         if (Auth::check()) {
